@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agentic AI Threat Matrix</title>
+<meta name="description" content="Interactive matrix of AI agent attack techniques mapped to MITRE ATLAS and the OWASP Top 10 for Agentic Applications, with real-world case studies, detections, mitigations and a coverage tracker.">
+<style>
+  :root {
+    --bg: #111315; --panel: #181b1e; --panel-2: #1f2327; --border: #2d3338; --line: #23282c;
+    --text: #e9e6e1; --muted: #9ba1a6; --accent: #2fb5a5; --accent-dim: #1d6f66; --amber: #e2a845;
+    --covered: #4cb87a; --partial: #d9b347; --gap: #e0625a; --none: #3b4247;
+    --radius: 3px;
+    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "DejaVu Serif", serif;
+    --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 var(--sans); }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  header { padding: 30px 32px 20px; border-top: 3px solid var(--accent); border-bottom: 1px solid var(--line); }
+  .kicker { font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+  header h1 { margin: 6px 0 0; font: 400 30px/1.15 var(--serif); letter-spacing: -0.005em; }
+  header h1 span { color: inherit; font-style: italic; }
+  header p { margin: 10px 0 0; color: var(--muted); max-width: 860px; }
+  .stats { display: flex; gap: 0; margin-top: 18px; flex-wrap: wrap; border: 1px solid var(--line); width: fit-content; }
+  .stats div { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 18px; border-right: 1px solid var(--line); }
+  .stats div:last-child { border-right: 0; }
+  .stats b { display: block; font: 400 24px var(--serif); letter-spacing: 0; color: var(--text); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 32px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(6px); z-index: 5; }
+  input[type=text], select { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 10px; font: inherit; }
+  input:focus, select:focus, button:focus-visible, textarea:focus { outline: 1px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+  button { background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 12px; font: 600 12px var(--mono); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  .seg { display: inline-flex; gap: 2px; border-bottom: 1px solid var(--border); }
+  .seg button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 7px 10px; margin-bottom: -1px; }
+  .seg button.on { color: var(--text); border-bottom-color: var(--accent); }
+  .seg button:hover { color: var(--text); }
+  .toggle { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+  .toggle input { accent-color: var(--accent); width: 14px; height: 14px; }
+  .spacer { flex: 1; }
+  .legend { display: none; gap: 14px; font: 500 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); align-items: center; }
+  .legend.show { display: flex; }
+  .dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: 0; }
+  .coverage-bar { padding: 14px 32px 0; display: none; }
+  .coverage-bar.show { display: block; }
+  .cbar { display: flex; height: 6px; overflow: hidden; background: var(--none); max-width: 860px; }
+  .cbar span { display: block; height: 100%; }
+  .cnote { font-size: 12px; color: var(--muted); margin-top: 7px; }
+  .matrix-wrap { overflow-x: auto; padding: 22px 32px 30px; }
+  .matrix { display: grid; grid-auto-flow: column; grid-auto-columns: 196px; gap: 0; width: max-content; border-left: 1px solid var(--line); }
+  .col { padding: 0 8px; border-right: 1px solid var(--line); }
+  .col h3 { margin: 0 0 10px; font: 400 15px/1.25 var(--serif); padding: 0 2px 10px; border-bottom: 2px solid var(--accent-dim); min-height: 52px; }
+  .col h3 small { display: block; color: var(--muted); font: 500 10px var(--mono); letter-spacing: .06em; margin-top: 4px; }
+  .tech { display: block; width: 100%; text-align: left; margin-bottom: 7px; padding: 9px 10px 8px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--border); color: var(--text); font: 500 12.5px/1.35 var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer; white-space: normal; transition: border-color .12s, background .12s; }
+  .tech:hover { border-color: var(--accent-dim); border-left-color: var(--accent); background: var(--panel-2); color: var(--text); }
+  .tech .tid { display: block; font: 500 10px var(--mono); color: var(--muted); letter-spacing: .03em; }
+  .tech .tn { display: block; margin-top: 3px; }
+  .tech .meta { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; }
+  .pill { font: 600 9.5px var(--mono); letter-spacing: .04em; padding: 1px 5px; border: 1px solid var(--border); color: var(--muted); }
+  .pill.case { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 40%, transparent); }
+  .pill.asi { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 38%, transparent); }
+  .tech.dim { opacity: .16; }
+  .tech.s-covered { border-left-color: var(--covered); }
+  .tech.s-partial { border-left-color: var(--partial); }
+  .tech.s-gap { border-left-color: var(--gap); }
+  body.cov .tech.s-covered { background: color-mix(in srgb, var(--covered) 13%, var(--panel)); }
+  body.cov .tech.s-partial { background: color-mix(in srgb, var(--partial) 13%, var(--panel)); }
+  body.cov .tech.s-gap { background: color-mix(in srgb, var(--gap) 13%, var(--panel)); }
+  .owasp-view { display: none; padding: 22px 32px 30px; }
+  .owasp-view.show { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .acard { background: transparent; border: 1px solid var(--line); border-top: 2px solid var(--accent-dim); padding: 14px; }
+  .acard h4 { margin: 0 0 4px; font: 400 17px/1.3 var(--serif); }
+  .acard h4 code { display: block; color: var(--accent); font: 600 11px var(--mono); letter-spacing: .08em; margin-bottom: 3px; }
+  .acard .cnt { font: 500 11px var(--mono); color: var(--muted); margin-bottom: 10px; letter-spacing: .03em; }
+  .acard .tech { margin-bottom: 6px; }
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.55); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 20; }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  aside { position: fixed; top: 0; right: 0; height: 100%; width: min(580px, 100%); background: var(--panel); border-left: 1px solid var(--border); transform: translateX(100%); transition: transform .2s ease; z-index: 21; overflow-y: auto; padding: 26px 28px 44px; }
+  aside.show { transform: none; }
+  aside .close { position: absolute; top: 16px; right: 16px; padding: 5px 9px; }
+  aside h2 { margin: 8px 44px 6px 0; font: 400 24px/1.25 var(--serif); }
+  aside .sub { font: 600 11px var(--mono); letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
+  aside h5 { margin: 22px 0 7px; font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--accent); }
+  aside p { margin: 0; }
+  aside ul { margin: 0; padding-left: 18px; }
+  aside li { margin-bottom: 5px; }
+  aside li::marker { color: var(--muted); }
+  .why { border-left: 2px solid var(--amber); padding: 2px 0 2px 14px; font: italic 400 15px/1.55 var(--serif); color: var(--text); }
+  .status-pick { display: flex; gap: 6px; flex-wrap: wrap; }
+  .status-pick button.on[data-s="covered"] { background: var(--covered); color: #111315; border-color: var(--covered); }
+  .status-pick button.on[data-s="partial"] { background: var(--partial); color: #111315; border-color: var(--partial); }
+  .status-pick button.on[data-s="gap"] { background: var(--gap); color: #111315; border-color: var(--gap); }
+  .status-pick button.on[data-s=""] { background: var(--none); color: var(--text); }
+  textarea { width: 100%; min-height: 72px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; font: inherit; resize: vertical; }
+  .msg { font-size: 12px; color: var(--covered); padding: 0 32px; }
+  footer { color: var(--muted); font-size: 12px; padding: 6px 32px 34px; max-width: 980px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 16px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (max-width: 700px) { header, .toolbar, .matrix-wrap, .owasp-view, .coverage-bar, footer { padding-left: 14px; padding-right: 14px; } header h1 { font-size: 25px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">Threat intelligence reference · MITRE ATLAS × OWASP</div>
+  <h1>Agentic AI <span>Threat Matrix</span></h1>
+  <p>How adversaries attack AI agents, from reconnaissance to impact. Techniques are mapped to <a href="https://atlas.mitre.org/" target="_blank" rel="noopener">MITRE ATLAS</a> and the <a href="https://genai.owasp.org/resource/owasp-top-10-for-agentic-application" target="_blank" rel="noopener">OWASP Top 10 for Agentic Applications</a>, with real-world case studies, detection ideas and mitigations. Switch to Coverage mode to assess your own defenses.</p>
+  <div class="stats" id="stats"></div>
+</header>
+
+<div class="toolbar">
+  <input type="text" id="q" placeholder="Search techniques, IDs, detections…" style="min-width:240px" aria-label="Search">
+  <select id="asi" aria-label="Filter by OWASP risk"><option value="">All OWASP risks</option></select>
+  <label class="toggle"><input type="checkbox" id="cases-only"> Real-world cases only</label>
+  <div class="seg" role="group" aria-label="View">
+    <button type="button" data-view="matrix" class="on">ATLAS matrix</button>
+    <button type="button" data-view="owasp">OWASP view</button>
+  </div>
+  <div class="seg" role="group" aria-label="Mode">
+    <button type="button" data-mode="threat" class="on">Threat</button>
+    <button type="button" data-mode="cov">Coverage</button>
+  </div>
+  <span class="spacer"></span>
+  <div class="legend" id="legend">
+    <span><i class="dot" style="background:var(--covered)"></i>Covered</span>
+    <span><i class="dot" style="background:var(--partial)"></i>Partial</span>
+    <span><i class="dot" style="background:var(--gap)"></i>Gap</span>
+    <span><i class="dot" style="background:var(--none)"></i>Not assessed</span>
+  </div>
+  <button type="button" id="exp-csv">Export coverage</button>
+  <button type="button" id="imp">Import</button>
+  <input type="file" id="imp-file" accept=".json" class="visually-hidden">
+</div>
+<div class="msg" id="msg" role="status"></div>
+
+<div class="coverage-bar" id="covbar">
+  <div class="cbar" id="cbar"></div>
+  <div class="cnote" id="cnote"></div>
+</div>
+
+<div class="matrix-wrap" id="matrix-wrap"><div class="matrix" id="matrix"></div></div>
+<div class="owasp-view" id="owasp-view"></div>
+
+<footer>
+  Technique and case study IDs are from MITRE ATLAS (data release 2026.07). Placement of techniques in tactic columns and the OWASP mappings reflect this project's analysis; some techniques serve more than one tactic. Descriptions, detections and mitigations are original to this project. Coverage data stays in your browser. Not affiliated with MITRE or OWASP.
+</footer>
+
+<div class="scrim" id="scrim"></div>
+<aside id="drawer" aria-hidden="true" aria-labelledby="d-title">
+  <button type="button" class="close" id="d-close" aria-label="Close">✕</button>
+  <div id="d-body"></div>
+</aside>
+
+<script src="data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const atlasUrl = id => 'https://atlas.mitre.org/' + (id.startsWith('AML.CS') ? 'studies/' : 'techniques/') + id;
+const byId = Object.fromEntries(TECHNIQUES.map(t => [t.id, t]));
+
+let view = 'matrix', mode = 'threat', openId = null;
+let coverage = {};   // { techniqueId: { s: 'covered'|'partial'|'gap', note: '' } }
+const KEY = 'agentic-ai-threat-matrix-coverage-v1';
+try { coverage = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { coverage = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(coverage)); } catch (e) { /* storage unavailable */ } };
+const statusOf = id => (coverage[id] && coverage[id].s) || '';
+
+// ---------- filters ----------
+for (const [k, v] of Object.entries(OWASP)) $('asi').insertAdjacentHTML('beforeend', `<option value="${k}">${k}: ${esc(v)}</option>`);
+
+function matches(t) {
+  const q = $('q').value.trim().toLowerCase();
+  const asi = $('asi').value;
+  if (asi && !t.owasp.includes(asi)) return false;
+  if ($('cases-only').checked && !t.cases.length) return false;
+  if (!q) return true;
+  const hay = [t.id, t.name, t.desc, t.why, ...t.detect, ...t.mitigate, ...t.owasp, ...t.owasp.map(a => OWASP[a]),
+               ...t.cases, ...t.cases.map(c => CASES[c])].join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
+function card(t) {
+  const s = statusOf(t.id);
+  return `<button type="button" class="tech ${s ? 's-' + s : ''} ${matches(t) ? '' : 'dim'}" data-id="${t.id}">
+    <span class="tid">${t.id}</span><span class="tn">${esc(t.name)}</span>
+    <span class="meta">${t.owasp.map(a => `<span class="pill asi">${a}</span>`).join('')}${t.cases.length ? `<span class="pill case">${t.cases.length} case${t.cases.length > 1 ? 's' : ''}</span>` : ''}</span>
+  </button>`;
+}
+
+// ---------- render ----------
+function renderStats() {
+  const caseCount = new Set(TECHNIQUES.flatMap(t => t.cases)).size;
+  $('stats').innerHTML = `<div><b>${TECHNIQUES.length}</b>techniques</div><div><b>${TACTICS.length}</b>tactics</div>
+    <div><b>${caseCount}</b>real-world case studies</div><div><b>10</b>OWASP agentic risks</div>`;
+}
+
+function renderMatrix() {
+  $('matrix').innerHTML = TACTICS.map(tac => {
+    const ts = TECHNIQUES.filter(t => t.tactic === tac.id);
+    return `<div class="col"><h3>${esc(tac.name)}<small>${tac.id} · ${ts.length}</small></h3>${ts.map(card).join('')}</div>`;
+  }).join('');
+}
+
+function renderOwasp() {
+  $('owasp-view').innerHTML = Object.entries(OWASP).map(([k, v]) => {
+    const ts = TECHNIQUES.filter(t => t.owasp.includes(k));
+    const cov = ts.filter(t => statusOf(t.id) === 'covered').length;
+    return `<div class="acard"><h4><code>${k}</code>${esc(v)}</h4>
+      <div class="cnt">${ts.length} technique${ts.length === 1 ? '' : 's'}${mode === 'cov' ? ` · ${cov} covered` : ''}</div>
+      ${ts.map(card).join('')}</div>`;
+  }).join('');
+}
+
+function renderCoverage() {
+  const n = TECHNIQUES.length;
+  const c = { covered: 0, partial: 0, gap: 0 };
+  TECHNIQUES.forEach(t => { const s = statusOf(t.id); if (s) c[s]++; });
+  const pct = k => (c[k] / n) * 100;
+  $('cbar').innerHTML = `<span style="width:${pct('covered')}%;background:var(--covered)"></span><span style="width:${pct('partial')}%;background:var(--partial)"></span><span style="width:${pct('gap')}%;background:var(--gap)"></span>`;
+  const assessed = c.covered + c.partial + c.gap;
+  const score = Math.round(((c.covered + c.partial * 0.5) / n) * 100);
+  $('cnote').textContent = assessed
+    ? `Coverage score ${score}% · ${c.covered} covered, ${c.partial} partial, ${c.gap} gaps, ${n - assessed} not assessed. Click any technique to set its status.`
+    : 'Click any technique to mark it Covered, Partial or Gap for your environment. Progress is saved in this browser.';
+}
+
+function render() {
+  renderMatrix(); renderOwasp(); renderCoverage();
+  $('matrix-wrap').style.display = view === 'matrix' ? '' : 'none';
+  $('owasp-view').classList.toggle('show', view === 'owasp');
+  document.body.classList.toggle('cov', mode === 'cov');
+  $('legend').classList.toggle('show', mode === 'cov');
+  $('covbar').classList.toggle('show', mode === 'cov');
+}
+
+// ---------- drawer ----------
+function openDrawer(id) {
+  const t = byId[id]; if (!t) return;
+  openId = id;
+  const tac = TACTICS.find(x => x.id === t.tactic);
+  const cur = coverage[id] || { s: '', note: '' };
+  $('d-body').innerHTML = `
+    <div class="sub"><a href="${atlasUrl(t.id)}" target="_blank" rel="noopener">${t.id}</a> · ${esc(tac.name)}</div>
+    <h2 id="d-title">${esc(t.name)}</h2>
+    <h5>What it is</h5><p>${esc(t.desc)}</p>
+    <h5>Why it matters for agents</h5><p class="why">${esc(t.why)}</p>
+    <h5>OWASP Agentic Top 10</h5>
+    <ul>${t.owasp.map(a => `<li><b>${a}</b>: ${esc(OWASP[a])}</li>`).join('')}</ul>
+    <h5>Real-world case studies (MITRE ATLAS)</h5>
+    ${t.cases.length ? `<ul>${t.cases.map(c => `<li><a href="${atlasUrl(c)}" target="_blank" rel="noopener">${c}</a>: ${esc(CASES[c])}</li>`).join('')}</ul>` : '<p style="color:var(--muted)">No ATLAS case study mapped here yet.</p>'}
+    <h5>Detection ideas</h5><ul>${t.detect.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+    <h5>Mitigations</h5><ul>${t.mitigate.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+    <h5>Your coverage</h5>
+    <div class="status-pick" id="d-status">
+      ${[['covered', 'Covered'], ['partial', 'Partial'], ['gap', 'Gap'], ['', 'Not assessed']].map(([s, l]) =>
+        `<button type="button" data-s="${s}" class="${cur.s === s ? 'on' : ''}">${l}</button>`).join('')}
+    </div>
+    <h5>Notes</h5>
+    <textarea id="d-note" placeholder="e.g. detection rule name, owner, planned control">${esc(cur.note || '')}</textarea>`;
+  $('drawer').classList.add('show'); $('scrim').classList.add('show');
+  $('drawer').setAttribute('aria-hidden', 'false');
+  $('d-close').focus();
+}
+function closeDrawer() {
+  $('drawer').classList.remove('show'); $('scrim').classList.remove('show');
+  $('drawer').setAttribute('aria-hidden', 'true');
+  const prev = openId; openId = null;
+  const btn = document.querySelector(`.tech[data-id="${CSS.escape(prev || '')}"]`); if (btn) btn.focus();
+}
+function setCoverage(id, patch) {
+  const cur = coverage[id] || { s: '', note: '' };
+  const next = { ...cur, ...patch };
+  if (!next.s && !next.note) delete coverage[id]; else coverage[id] = next;
+  save();
+}
+
+// ---------- export / import ----------
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
+}
+const cell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+$('exp-csv').addEventListener('click', () => {
+  const head = ['technique_id', 'technique', 'tactic', 'owasp', 'status', 'notes'];
+  const rows = TECHNIQUES.map(t => [t.id, t.name, TACTICS.find(x => x.id === t.tactic).name, t.owasp.join(' '), statusOf(t.id) || 'not assessed', (coverage[t.id] || {}).note || '']);
+  download('agentic-ai-coverage.csv', [head, ...rows].map(r => r.map(cell).join(',')).join('\n'), 'text/csv');
+  download('agentic-ai-coverage.json', JSON.stringify({ tool: 'agentic-ai-threat-matrix', exported: new Date().toISOString(), coverage }, null, 2), 'application/json');
+  flash('Exported coverage as CSV (for reporting) and JSON (to re-import).');
+});
+$('imp').addEventListener('click', () => $('imp-file').click());
+$('imp-file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const incoming = d.coverage || d;
+    let n = 0;
+    for (const [id, v] of Object.entries(incoming)) {
+      if (!byId[id] || typeof v !== 'object') continue;
+      const s = ['covered', 'partial', 'gap'].includes(v.s) ? v.s : '';
+      coverage[id] = { s, note: String(v.note || '').slice(0, 2000) }; n++;
+    }
+    save(); render(); flash(`Imported coverage for ${n} technique${n === 1 ? '' : 's'}.`);
+  } catch (err) { flash('Couldn\u2019t read that file. Use a JSON file exported from this tool.', true); }
+});
+function flash(t, err) { const m = $('msg'); m.style.color = err ? 'var(--gap)' : ''; m.style.padding = '8px 28px 0'; m.textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => { m.textContent = ''; m.style.padding = ''; }, 5000); }
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('.tech'); if (t) { openDrawer(t.dataset.id); return; }
+  const v = e.target.closest('[data-view]');
+  if (v) { view = v.dataset.view; document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b === v)); render(); }
+  const m = e.target.closest('[data-mode]');
+  if (m) { mode = m.dataset.mode; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b === m)); render(); }
+  const s = e.target.closest('#d-status button');
+  if (s && openId) {
+    setCoverage(openId, { s: s.dataset.s });
+    document.querySelectorAll('#d-status button').forEach(b => b.classList.toggle('on', b === s));
+    if (mode !== 'cov') { mode = 'cov'; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === 'cov')); }
+    render();
+  }
+});
+document.addEventListener('input', e => { if (e.target.id === 'd-note' && openId) { setCoverage(openId, { note: e.target.value }); } });
+$('q').addEventListener('input', render);
+$('asi').addEventListener('change', render);
+$('cases-only').addEventListener('change', render);
+$('d-close').addEventListener('click', closeDrawer);
+$('scrim').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && openId) closeDrawer(); });
+
+renderStats();
+render();
+</script>
+</body>
+</html>
